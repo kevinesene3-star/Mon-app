@@ -14,7 +14,6 @@ div[data-testid="stMetric"] {background:#16213a; padding:12px; border-radius:12p
 """, unsafe_allow_html=True)
 
 st.title("⚽ FIFA 3x3 BOT PRO")
-
 photo = st.file_uploader("📸 Envoie la capture du match", type=["jpg","jpeg","png"])
 v1_def, x_def, v2_def = 1.616, 8.53, 2.888
 
@@ -24,10 +23,9 @@ if photo:
     texte = pytesseract.image_to_string(img)
     cotes = [float(c) for c in re.findall(r"\d+\.\d{2,3}", texte)]
     cotes = [c for c in cotes if 1.01 < c < 30]
-    st.write("Cotes lues sur la photo :", cotes)
     if len(cotes) >= 3:
         v1_def, x_def, v2_def = cotes[-3], cotes[-2], cotes[-1]
-        st.success("✅ Cotes détectées, vérifie-les ci-dessous")
+        st.success(f"✅ Cotes lues : {v1_def} | {x_def} | {v2_def}")
 
 eq1 = st.text_input("Équipe 1", "Borussia Monchengladbach")
 eq2 = st.text_input("Équipe 2", "Bâle")
@@ -41,6 +39,17 @@ def pois(k, lam):
 
 def over(ligne, lam):
     return 1 - sum(pois(k, lam) for k in range(int(ligne)+1))
+
+def meilleurs(candidats, nombre=2):
+    bons = [c for c in candidats if 0.60 <= c[1] <= 0.92]
+    return sorted(bons, key=lambda c: c[1], reverse=True)[:nombre]
+
+def afficher(titre, candidats):
+    choix = meilleurs(candidats)
+    if choix:
+        st.subheader(titre)
+        for nom, p in choix:
+            st.write(f"✅ **{nom}** : {p*100:.1f}%")
 
 if st.button("🚀 CALCULER"):
     brut = [1/v1, 1/cx, 1/v2]
@@ -64,43 +73,45 @@ if st.button("🚀 CALCULER"):
             part += 0.01
         total += 0.25
     a, b, t = meilleur
-    a1, b1 = a*0.48, b*0.48
-    a2, b2 = a*0.52, b*0.52
+    a1, b1, a2, b2 = a*0.48, b*0.48, a*0.52, b*0.52
 
     st.subheader(f"📊 {eq1} vs {eq2}")
     m1, m2, m3 = st.columns(3)
     m1.metric("Buts 1MT", f"{a1+b1:.1f}")
     m2.metric("Buts 2MT", f"{a2+b2:.1f}")
     m3.metric("Buts Match", f"{t:.1f}")
-    st.write(f"V1 : {cible[0]*100:.1f}% | X : {cible[1]*100:.1f}% | V2 : {cible[2]*100:.1f}%")
 
-    st.subheader("⏱️ Totaux par mi-temps")
-    for nom, lam in [("1MT", a1+b1), ("2MT", a2+b2)]:
-        for ligne in [5.5, 6.5, 7.5, 8.5, 9.5]:
-            p = over(ligne, lam)*100
-            st.write(f"**{nom} ({ligne})** Plus : {p:.1f}% | Moins : {100-p:.1f}%")
+    def totaux(nom, lam, lignes):
+        liste = []
+        for ligne in lignes:
+            p = over(ligne, lam)
+            liste.append((f"{nom} Plus de {ligne}", p))
+            liste.append((f"{nom} Moins de {ligne}", 1-p))
+        return liste
 
-    st.subheader("🏆 Total du match")
-    for ligne in [12.5, 13.5, 14.5, 15.5, 16.5, 17.5, 18.5, 19.5]:
-        p = over(ligne, t)*100
-        st.write(f"**({ligne})** Plus : {p:.1f}% | Moins : {100-p:.1f}%")
+    categories = [
+        ("⏱️ Mi-temps", totaux("1MT", a1+b1, [5.5,6.5,7.5,8.5,9.5]) + totaux("2MT", a2+b2, [5.5,6.5,7.5,8.5,9.5])),
+        ("🏆 Total du match", totaux("Match", t, [12.5,13.5,14.5,15.5,16.5,17.5,18.5,19.5])),
+        ("🥅 Les 2 équipes marquent", [
+            ("BTTS 1MT Oui", (1-math.exp(-a1))*(1-math.exp(-b1))),
+            ("BTTS 2MT Oui", (1-math.exp(-a2))*(1-math.exp(-b2))),
+            ("BTTS Match Oui", (1-math.exp(-a))*(1-math.exp(-b))),
+        ]),
+        (f"🔵 {eq1}", totaux(eq1, a, [5.5,6.5,7.5,8.5,9.5])),
+        (f"🔴 {eq2}", totaux(eq2, b, [5.5,6.5,7.5,8.5,9.5])),
+    ]
 
-    st.subheader("🥅 Les 2 équipes marquent")
-    for nom, x, y in [("1MT", a1, b1), ("2MT", a2, b2), ("Match", a, b)]:
-        p = (1-math.exp(-x))*(1-math.exp(-y))*100
-        st.write(f"**BTTS {nom}** Oui : {p:.1f}% | Non : {100-p:.1f}%")
+    tous = []
+    for titre, candidats in categories:
+        tous += meilleurs(candidats)
+    st.subheader("⭐ LES 3 MEILLEURS PARIS")
+    for nom, p in sorted(tous, key=lambda c: c[1], reverse=True)[:3]:
+        st.success(f"⭐ {nom} : {p*100:.1f}%")
 
-    st.subheader(f"🔵 Total {eq1}")
-    for ligne in [5.5, 6.5, 7.5, 8.5, 9.5]:
-        p = over(ligne, a)*100
-        st.write(f"**({ligne})** Plus : {p:.1f}% | Moins : {100-p:.1f}%")
-
-    st.subheader(f"🔴 Total {eq2}")
-    for ligne in [5.5, 6.5, 7.5, 8.5, 9.5]:
-        p = over(ligne, b)*100
-        st.write(f"**({ligne})** Plus : {p:.1f}% | Moins : {100-p:.1f}%")
+    for titre, candidats in categories:
+        afficher(titre, candidats)
 
     st.subheader("🎯 Scores exacts 1MT")
     scores = sorted([(pois(i,a1)*pois(j,b1), i, j) for i in range(12) for j in range(12)], reverse=True)
-    for p, i, j in scores[:5]:
-        st.write(f"**{i} - {j}** : {p*100:.1f}%")
+    for p, i, j in scores[:3]:
+        st.write(f"✅ **{i} - {j}** : {p*100:.1f}%")
