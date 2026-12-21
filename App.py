@@ -3,7 +3,7 @@ import streamlit as st
 from PIL import Image
 import pytesseract
 
-st.set_page_config(page_title="KEVINE PRONO", page_icon="⚽")
+st.set_page_config(page_title="KEV PRONO", page_icon="⚽")
 st.markdown("""
 <style>
 .stApp {background:#05080f; color:white;}
@@ -142,8 +142,7 @@ with onglet2:
         st.session_state.capital = 7000
         st.session_state.palier = 1
         st.rerun()
-    if st.button("Ré
-initialiser la montante"):
+    if st.button("Réinitialiser la montante"):
         st.session_state.capital = 7000
         st.session_state.palier = 1
         st.rerun()
