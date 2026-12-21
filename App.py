@@ -143,3 +143,32 @@ with onglet2:
         st.session_state.palier = 1
         st.rerun()
     if st.button("Ré
+initialiser la montante"):
+        st.session_state.capital = 7000
+        st.session_state.palier = 1
+        st.rerun()
+
+with onglet3:
+    st.title("BOUTIQUE")
+    st.write("Abonnements VIP · tous les pronostics débloqués")
+    for nom, duree, prix in [("Pass 2 semaines", "14 jours", "10 000 F"), ("Pass 1 mois", "1 mois calendaire", "15 000 F"), ("Pass 1 an", "1 an calendaire", "50 000 F")]:
+        st.markdown(f'<div class="carte"><h3>{nom}</h3><div class="gris">{duree}</div>✅ Tous les pronostics et championnats<br>✅ Montante illimitée<br>✅ Coupons du jour<br><h2>{prix}</h2></div>', unsafe_allow_html=True)
+        st.button("CHOISIR", key=nom)
+
+with onglet4:
+    st.title("CENTRE DE COUPON")
+    if st.session_state.dernier:
+        champ, e1, e2, o1, ox, o2, p1, p2, a, b = st.session_state.dernier
+        st.markdown(f'<div class="carte"><span class="bleu">SÉLECTION KEVINE PRONO</span><h3>{e1} vs {e2}</h3>{p1[0]} · <span class="pct">{p1[1]*100:.0f}%</span></div>', unsafe_allow_html=True)
+    else:
+        st.write("Aucun coupon pour le moment. Fais un pronostic dans Sports.")
+
+with onglet5:
+    st.title("HISTORIQUE")
+    if st.session_state.historique:
+        for ligne in reversed(st.session_state.historique):
+            st.markdown(f'<div class="carte">{ligne}</div>', unsafe_allow_html=True)
+    else:
+        st.write("Aucun pronostic pour le moment.")
+
+st.caption("18+ · Les pronostics sont des estimations statistiques. Aucun gain n'est garanti. Jouez avec modération.")
