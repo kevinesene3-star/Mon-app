@@ -320,3 +320,16 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+st.markdown("---")
+st.subheader("🧮 Calcule ton match")
+eq1 = st.text_input("Équipe 1", "Real Madrid (3x3)")
+eq2 = st.text_input("Équipe 2", "Manchester City (3x3)")
+if st.button("Calculer"):
+    res = compute_1mt_metrics(1.0, 1.0)
+    st.write(f"**{eq1} vs {eq2}**")
+    st.write(f"Probabilité : {res['probabilite_pct']}%")
+    st.write(f"V1 : {res['v1_pct']}%")
+    st.write(f"Score exact 1MT : {res['score_exact_1mt']}")
+    st.write(f"(7.5) Plus 1MT : {res['plus_75_1mt_pct']}%")
+    st.write(f"(7.5) Moins 1MT : {res['moins_75_1mt_pct']}%")
