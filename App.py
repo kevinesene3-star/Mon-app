@@ -1,7 +1,9 @@
-import math
+import math, re
 import streamlit as st
+from PIL import Image
+import pytesseract
 
-st.set_page_config(page_title="FIFA 3x3 Bot Pro", page_icon="⚽", layout="centered")
+st.set_page_config(page_title="FIFA 3x3 Bot Pro", page_icon="⚽")
 st.markdown("""
 <style>
 .stApp {background:#0b1220; color:white;}
@@ -12,63 +14,68 @@ div[data-testid="stMetric"] {background:#16213a; padding:12px; border-radius:12p
 """, unsafe_allow_html=True)
 
 st.title("⚽ FIFA 3x3 BOT PRO")
-st.caption("Calculateur professionnel - Totaux, BTTS, Scores exacts")
 
-eq1 = st.text_input("Équipe 1", "Real Madrid")
-eq2 = st.text_input("Équipe 2", "Manchester City")
+photo = st.file_uploader("📸 Envoie la capture du match", type=["jpg","jpeg","png"])
+v1_def, x_def, v2_def = 1.616, 8.53, 2.888
 
-st.subheader("1️⃣ Cotes 1ère mi-temps")
-c1, c2 = st.columns(2)
-plus1 = c1.number_input("(7.5) Plus 1MT", 1.01, 20.0, 2.09)
-moins1 = c2.number_input("(7.5) Moins 1MT", 1.01, 20.0, 1.74)
-v1 = c1.number_input("Cote V1 1MT", 1.01, 20.0, 2.50)
-v2 = c2.number_input("Cote V2 1MT", 1.01, 20.0, 2.50)
+if photo:
+    img = Image.open(photo)
+    st.image(img, use_container_width=True)
+    texte = pytesseract.image_to_string(img)
+    cotes = [float(c) for c in re.findall(r"\d+\.\d{2,3}", texte)]
+    cotes = [c for c in cotes if 1.01 < c < 30]
+    st.write("Cotes lues sur la photo :", cotes)
+    if len(cotes) >= 3:
+        v1_def, x_def, v2_def = cotes[-3], cotes[-2], cotes[-1]
+        st.success("✅ Cotes détectées, vérifie-les ci-dessous")
 
-st.subheader("2️⃣ Cotes 2ème mi-temps")
-c3, c4 = st.columns(2)
-plus2 = c3.number_input("(7.5) Plus 2MT", 1.01, 20.0, 2.09)
-moins2 = c4.number_input("(7.5) Moins 2MT", 1.01, 20.0, 1.74)
-
-def prob(a, b):
-    x, y = 1/a, 1/b
-    return x/(x+y)
+eq1 = st.text_input("Équipe 1", "Borussia Monchengladbach")
+eq2 = st.text_input("Équipe 2", "Bâle")
+c1, c2, c3 = st.columns(3)
+v1 = c1.number_input("V1", 1.01, 30.0, float(v1_def))
+cx = c2.number_input("X", 1.01, 30.0, float(x_def))
+v2 = c3.number_input("V2", 1.01, 30.0, float(v2_def))
 
 def pois(k, lam):
     return math.exp(-lam) * lam**k / math.factorial(k)
 
 def over(ligne, lam):
-    n = int(ligne) + 1
-    return 1 - sum(pois(k, lam) for k in range(n))
-
-def total_moyen(p_plus):
-    bas, haut = 1.0, 20.0
-    for _ in range(50):
-        m = (bas+haut)/2
-        if over(7.5, m) < p_plus:
-            bas = m
-        else:
-            haut = m
-    return (bas+haut)/2
+    return 1 - sum(pois(k, lam) for k in range(int(ligne)+1))
 
 if st.button("🚀 CALCULER"):
-    p_plus1 = prob(plus1, moins1)
-    p_plus2 = prob(plus2, moins2)
-    p_v1 = prob(v1, v2)
-    t1 = total_moyen(p_plus1)
-    t2 = total_moyen(p_plus2)
-    part = 0.5 + (p_v1-0.5)*0.6
-    a1, b1 = t1*part, t1*(1-part)
-    a2, b2 = t2*part, t2*(1-part)
-    a, b, t = a1+a2, b1+b2, t1+t2
+    brut = [1/v1, 1/cx, 1/v2]
+    cible = [b/sum(brut) for b in brut]
+    meilleur, erreur_min = None, 999
+    total = 6.0
+    while total <= 26:
+        part = 0.30
+        while part <= 0.70:
+            a, b = total*part, total*(1-part)
+            p1 = px = p2 = 0
+            for i in range(25):
+                for j in range(25):
+                    p = pois(i,a)*pois(j,b)
+                    if i > j: p1 += p
+                    elif i == j: px += p
+                    else: p2 += p
+            err = (p1-cible[0])**2 + (px-cible[1])**2 + (p2-cible[2])**2
+            if err < erreur_min:
+                erreur_min, meilleur = err, (a, b, total)
+            part += 0.01
+        total += 0.25
+    a, b, t = meilleur
+    a1, b1 = a*0.48, b*0.48
+    a2, b2 = a*0.52, b*0.52
 
     st.subheader(f"📊 {eq1} vs {eq2}")
     m1, m2, m3 = st.columns(3)
-    m1.metric("Buts 1MT", f"{t1:.1f}")
-    m2.metric("Buts 2MT", f"{t2:.1f}")
+    m1.metric("Buts 1MT", f"{a1+b1:.1f}")
+    m2.metric("Buts 2MT", f"{a2+b2:.1f}")
     m3.metric("Buts Match", f"{t:.1f}")
+    st.write(f"V1 : {cible[0]*100:.1f}% | X : {cible[1]*100:.1f}% | V2 : {cible[2]*100:.1f}%")
 
     st.subheader("⏱️ Totaux par mi-temps")
-    for nom, lam in [("1MT", t1), ("2MT", t2)]:
+    for nom, lam in [("1MT", a1+b1), ("2MT", a2+b2)]:
         for ligne in [5.5, 6.5, 7.5, 8.5, 9.5]:
             p = over(ligne, lam)*100
             st.write(f"**{nom} ({ligne})** Plus : {p:.1f}% | Moins : {100-p:.1f}%")
@@ -94,6 +101,6 @@ if st.button("🚀 CALCULER"):
         st.write(f"**({ligne})** Plus : {p:.1f}% | Moins : {100-p:.1f}%")
 
     st.subheader("🎯 Scores exacts 1MT")
-    scores = sorted([(pois(i,a1)*pois(j,b1), i, j) for i in range(11) for j in range(11)], reverse=True)
+    scores = sorted([(pois(i,a1)*pois(j,b1), i, j) for i in range(12) for j in range(12)], reverse=True)
     for p, i, j in scores[:5]:
         st.write(f"**{i} - {j}** : {p*100:.1f}%")
